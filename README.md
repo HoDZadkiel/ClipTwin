@@ -11,7 +11,11 @@
 
 ## 安裝
 
-需要 Python 3.12 以上和 [uv](https://docs.astral.sh/uv/)，Windows、Linux、macOS 都可以。
+**Windows**：執行 `ClipTwin-<版本>-windows-x64-setup.exe`，裝好後從開始功能表或桌面開啟 ClipTwin。不必裝 Python，也不需要系統管理員。安裝檔沒有數位簽章，Windows 可能會跳出「已保護您的電腦」，要按「其他資訊」→「仍要執行」。安裝檔不在 repo 裡，產生方式見 [docs/packaging.md](docs/packaging.md)。
+
+安裝版不能讀 iPhone 的 HEIC 照片；需要時請用下面的方式從原始碼安裝。
+
+**從原始碼安裝**：需要 Python 3.12 以上和 [uv](https://docs.astral.sh/uv/)，Windows、Linux、macOS 都可以。
 
 ```
 git clone https://github.com/HoDZadkiel/ClipTwin
@@ -27,7 +31,9 @@ uv tool install .
 cliptwin app
 ```
 
-會用瀏覽器開啟，只有這台電腦連得到。
+會用瀏覽器開啟，只有這台電腦連得到。Windows 安裝版開的是自己的視窗；從原始碼安裝時，加上 `window`（`uv tool install ".[window]"`）也會開視窗，`--browser` 可以改回瀏覽器。
+
+掃描到一半關閉視窗會先詢問；已完成的部分會保留。
 
 1. **資料夾**：加入要檢查的資料夾，按「掃描全部並比對」。上方會顯示進度，可以隨時停止，下次接著做。
 2. **重複**：程式認為是同一張的圖，標出建議保留哪一張。點圖片可以並排或重疊比較。
@@ -37,6 +43,8 @@ cliptwin app
 鍵盤：`↑` `↓` 換組，`Y` 是重複，`N` 不是重複。
 
 ## 命令列
+
+Windows 安裝版的命令列是安裝資料夾裡的 `cliptwin.exe`，預設在 `%LOCALAPPDATA%\Programs\ClipTwin`。
 
 ```
 cliptwin run D:\Photos          掃描加比對，一次做完

@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+import contextlib
 import json
+import threading
 import time
 
 import pytest
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
+from cliptwin import jobs
 from cliptwin.cli import app
+from cliptwin.db import connect
 from cliptwin.ui.server import create_app
 from tests.test_scan_match import add
 
@@ -108,3 +112,37 @@ def test_testset_roundtrip(tmp_path):
     assert info["sources"] == 6
     r = evaluate(tmp_path / "ts")
     assert r["passed"], r
+
+
+def test_native_folder_picker_only_in_window(ui, tmp_path):
+    assert ui.get("/api/state").json()["native_picker"] is False
+    assert ui.post("/api/pick-folder", headers=WRITE).status_code == 404
+    ui.app.state.pick_folder = lambda: str(tmp_path)
+    assert ui.get("/api/state").json()["native_picker"] is True
+    assert ui.post("/api/pick-folder", headers=WRITE).json() == {"path": str(tmp_path)}
+
+
+def test_closing_window_stops_own_scan_only(home):
+    """關閉視窗時：自己啟動的掃描要停下來並存檔，命令列啟動的不受影響。"""
+    from cliptwin.ui.server import SOURCE, UiServer
+
+    server = UiServer(home)
+    server.start()
+    con = connect(home)
+    with jobs.Job(con, "命令列"):
+        assert not server.scanning()
+
+    def work():
+        own = connect(home)
+        with contextlib.suppress(jobs.Cancelled), jobs.Job(own, SOURCE) as job:
+            for n in range(1000):
+                job.update("測試", n, 1000)
+                time.sleep(0.05)
+
+    t = threading.Thread(target=work)
+    t.start()
+    while not server.scanning():
+        time.sleep(0.02)
+    server.stop()
+    t.join(5)
+    assert not t.is_alive() and jobs.current(con)["state"] == "stopped"

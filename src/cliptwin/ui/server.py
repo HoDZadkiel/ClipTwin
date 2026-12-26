@@ -14,6 +14,7 @@ import string
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from sqlite3 import Connection
@@ -31,6 +32,7 @@ from cliptwin.scan import ScanAborted, check_root
 
 STATIC = Path(__file__).parent / "static"
 COOKIE = "cliptwin_session"
+SOURCE = "圖形介面"
 HEADER = "x-cliptwin"
 INLINE = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "jpe": "image/jpeg", "jfif": "image/jpeg",
           "png": "image/png", "webp": "image/webp", "gif": "image/gif", "bmp": "image/bmp"}
@@ -71,6 +73,7 @@ Db = Annotated[Connection, Depends(_db)]
 def create_app(data_dir: Path, hosts: set[str], token: str) -> FastAPI:
     app = FastAPI(title="ClipTwin", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.data_dir = data_dir
+    app.state.pick_folder = None  # 桌面視窗會換成系統的資料夾對話框（window.py）
     session = secrets.token_urlsafe(32)
     unused = {token}
 
@@ -100,7 +103,7 @@ def create_app(data_dir: Path, hosts: set[str], token: str) -> FastAPI:
     @app.get("/api/state")
     def state(con: Db) -> dict[str, Any]:
         return {"version": __version__, "job": jobs.current(con), "counts": report.counts(con),
-                "folders": report.folders(con)}
+                "folders": report.folders(con), "native_picker": app.state.pick_folder is not None}
 
     @app.post("/api/folders")
     def add_folder(body: FolderIn, con: Db) -> dict:
@@ -121,6 +124,13 @@ def create_app(data_dir: Path, hosts: set[str], token: str) -> FastAPI:
         if not report.remove_folder(con, body.path):
             raise HTTPException(404, "清單裡沒有這個資料夾")
         return {}
+
+    @app.post("/api/pick-folder")
+    def pick_folder() -> dict:
+        """用系統的對話框選資料夾；取消時 path 是 null。只有桌面視窗有這個功能。"""
+        if app.state.pick_folder is None:
+            raise HTTPException(404, "這個開啟方式沒有系統對話框")
+        return {"path": app.state.pick_folder()}
 
     @app.get("/api/browse")
     def browse(path: str = "") -> dict:
@@ -156,7 +166,7 @@ def create_app(data_dir: Path, hosts: set[str], token: str) -> FastAPI:
         def work() -> None:
             own = connect(data_dir)
             try:
-                with jobs.Job(own, "圖形介面") as job:
+                with jobs.Job(own, SOURCE) as job:
                     started.set()
                     ok, bad = jobs.run_scans(own, data_dir, targets, job, allow_empty=body.allow_empty)
                     r = jobs.run_match(own, job)
@@ -280,24 +290,75 @@ def _idle(con: Connection) -> None:
         raise HTTPException(409, f"{job['source']}正在執行，完成後再試")
 
 
+class UiServer:
+    """在背景執行緒跑後端，讓瀏覽器版和桌面視窗版共用。"""
+
+    def __init__(self, data_dir: Path, port: int = 0) -> None:
+        import uvicorn
+
+        connect(data_dir).close()
+        self.data_dir = data_dir
+        self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        if sys.platform != "win32":  # Windows 的 SO_REUSEADDR 會讓兩個程式搶同一個埠
+            self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            self._sock.bind(("127.0.0.1", port))
+        except OSError as exc:
+            raise SystemExit(f"埠 {port} 已被使用，請換一個 --port，或不指定讓程式自動挑選（{exc.strerror}）") from None
+        port = self._sock.getsockname()[1]
+        token = secrets.token_urlsafe(24)
+        self.url = f"http://127.0.0.1:{port}/?t={token}"
+        self.app = create_app(data_dir, {f"127.0.0.1:{port}", f"localhost:{port}"}, token)
+        # log_config=None：無主控台的執行檔沒有 stdout，uvicorn 預設的紀錄設定會出錯
+        self._server = uvicorn.Server(uvicorn.Config(self.app, log_level="warning", log_config=None))
+        self._thread = threading.Thread(target=self._server.run, kwargs={"sockets": [self._sock]},
+                                        name="cliptwin-ui", daemon=True)
+
+    def start(self, timeout: float = 20) -> None:
+        self._thread.start()
+        deadline = time.monotonic() + timeout
+        while not self._server.started:
+            if not self._thread.is_alive() or time.monotonic() > deadline:
+                raise RuntimeError("ClipTwin 的本機服務無法啟動")
+            time.sleep(0.02)
+
+    def scanning(self) -> bool:
+        """這個視窗啟動的掃描還在跑嗎（命令列啟動的不受關閉視窗影響，不算）。"""
+        con = connect(self.data_dir)
+        try:
+            job = jobs.current(con)
+            return bool(job and job["state"] == "running" and job["source"] == SOURCE)
+        finally:
+            con.close()
+
+    def stop(self, timeout: float = 15) -> None:
+        """先讓掃描存檔停下來再結束，否則下次開啟要等一分鐘才會當它已中斷。"""
+        if self.scanning():
+            con = connect(self.data_dir)
+            try:
+                jobs.cancel(con)
+            finally:
+                con.close()
+            deadline = time.monotonic() + timeout
+            while self.scanning() and time.monotonic() < deadline:
+                time.sleep(0.1)
+        self._server.should_exit = True
+        self._thread.join(timeout=5)
+
+
 def serve(data_dir: Path, port: int = 0, open_browser: bool = True) -> None:
+    """用瀏覽器開啟；在終端機按 Ctrl+C 結束。"""
     import webbrowser
 
-    import uvicorn
-
-    connect(data_dir).close()
-    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    if sys.platform != "win32":  # Windows 的 SO_REUSEADDR 會讓兩個程式搶同一個埠
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    try:
-        sock.bind(("127.0.0.1", port))
-    except OSError as exc:
-        raise SystemExit(f"埠 {port} 已被使用，請換一個 --port，或不指定讓程式自動挑選（{exc.strerror}）") from None
-    port = sock.getsockname()[1]
-    token = secrets.token_urlsafe(24)
-    url = f"http://127.0.0.1:{port}/?t={token}"
-    print(f"ClipTwin 已開啟：{url}\n按 Ctrl+C 結束。", flush=True)
+    server = UiServer(data_dir, port)
+    server.start()
+    print(f"ClipTwin 已開啟：{server.url}\n按 Ctrl+C 結束。", flush=True)
     if open_browser:
-        threading.Timer(0.8, webbrowser.open, (url,)).start()
-    app = create_app(data_dir, {f"127.0.0.1:{port}", f"localhost:{port}"}, token)
-    uvicorn.Server(uvicorn.Config(app, log_level="warning")).run(sockets=[sock])
+        webbrowser.open(server.url)
+    try:
+        while True:
+            time.sleep(1)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.stop()

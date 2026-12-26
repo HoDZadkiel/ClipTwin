@@ -194,12 +194,19 @@ def export(output: Annotated[Path | None, typer.Option("--output", "-o", help="�
 
 
 @app.command("app")
-def app_command(port: Annotated[int, typer.Option(min=0, max=65535, help="0 表示自動挑選")] = 0,
-                open_browser: Annotated[bool, typer.Option("--open/--no-open")] = True, data_dir: DataDir = None) -> None:
+def app_command(browser: Annotated[bool, typer.Option("--browser", help="用瀏覽器開，不用桌面視窗")] = False,
+                port: Annotated[int, typer.Option(min=0, max=65535, help="0 表示自動挑選")] = 0,
+                open_browser: Annotated[bool, typer.Option("--open/--no-open", help="要不要自動打開；--no-open 只顯示網址")] = True,
+                data_dir: DataDir = None) -> None:
     """開啟圖形介面。只有這台電腦連得到。"""
+    from cliptwin.ui import window
     from cliptwin.ui.server import serve
 
-    serve(_data_dir(data_dir), port, open_browser)
+    home = _data_dir(data_dir)
+    if open_browser and not browser and window.available() is None:
+        window.run(home, port)
+    else:
+        serve(home, port, open_browser)
 
 
 @app.command()

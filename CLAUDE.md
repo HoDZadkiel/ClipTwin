@@ -31,9 +31,11 @@ src/cliptwin/        套件本體
   jobs.py            工作執行、進度、停止（CLI 與 UI 共用）
   report.py          查詢、判斷、匯出（CLI 與 UI 共用）
   cli.py             命令列
-  ui/                圖形介面：server.py 與 static/
+  ui/                圖形介面：server.py、window.py（桌面視窗）與 static/
   testset.py         產生測試資料與驗收
 src/tests/           測試
+src/scripts/         打包與圖示
+deploy/windows/      PyInstaller 與 NSIS 設定
 docs/                架構與測試結果
 todo.md              待辦的唯一正本
 DEVLOG.md            工作紀錄
@@ -48,6 +50,7 @@ DEVLOG.md            工作紀錄
 - 資料庫結構只能在 `db.MIGRATIONS` 後面追加，不改已發行的項目
 - UI 只綁 127.0.0.1；檔案只能用資料庫編號取得，不接受路徑（`/api/browse` 只回子資料夾名稱）；寫入端點要有 `X-ClipTwin` 標頭；前端不用 `innerHTML`、`eval`，不載入外部資源
 - 依階段推進，每完成一個階段停下來讓使用者驗收
+- 發行檔不得包含 GPL 套件（例如 pillow-heif 的 wheel 內含 x265）；打包方式見 `docs/packaging.md`
 - 不搬 AGPL 專案（例如 Video Duplicate Finder）的程式碼進來
 - 使用者的圖片、影片、測試資料與資料庫不進版控
 

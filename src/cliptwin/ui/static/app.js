@@ -20,7 +20,7 @@ async function api(path, body) {
     method: "POST", headers: { "Content-Type": "application/json", "X-ClipTwin": "1" }, body: JSON.stringify(body),
   };
   let res;
-  try { res = await fetch(path, init); } catch { throw new Error("ClipTwin 已關閉，請重新執行 cliptwin app。"); }
+  try { res = await fetch(path, init); } catch { throw new Error("ClipTwin 已關閉，請重新開啟。"); }
   if (!res.ok) {
     const text = await res.text();
     let message = text;
@@ -111,7 +111,7 @@ async function foldersView() {
     el("p", { className: "muted", textContent: "ClipTwin 只讀取檔案並列出結果，不會移動或刪除任何東西。" }),
     el("div", { className: "card row" }, input,
       el("button", { type: "button", textContent: "加入", on: { click: add } }),
-      el("button", { type: "button", textContent: "瀏覽…", on: { click: guard(() => browse("")) } })),
+      el("button", { type: "button", textContent: "瀏覽…", on: { click: guard(pickFolder) } })),
     ...list,
     folders.length ? el("div", { className: "row" }, el("button", { type: "button", className: "primary",
       textContent: "掃描全部並比對", disabled: app.running, on: { click: () => start([]) } }),
@@ -221,6 +221,13 @@ async function errorsView() {
 }
 
 // ---- 選資料夾 ----
+async function pickFolder() {
+  if (!app.state.native_picker) { await browse(""); return; }
+  const { path } = await api("/api/pick-folder", {});
+  if (!path) return; // 按了取消
+  await api("/api/folders", { path });
+  await show("folders");
+}
 let picked = "";
 async function browse(path) {
   const d = await api(`/api/browse?path=${encodeURIComponent(path)}`);
