@@ -77,4 +77,4 @@ uv sync
 uv run pytest
 ```
 
-授權：Apache-2.0
+授權：尚未決定，目前不開放他人使用。
