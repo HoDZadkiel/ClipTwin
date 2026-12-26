@@ -1,0 +1,80 @@
+# ClipTwin
+
+找出重複或改過的圖片與影片。圖形介面和命令列共用同一份資料，只讀取檔案、列出結果，**沒有移動或刪除檔案的功能**。
+
+| 階段 | 找什麼 | 狀態 |
+| --- | --- | --- |
+| 一 | 同一張圖的不同解析度版本 | 可以使用 |
+| 二 | 同一部影片的不同解析度或轉檔版本 | 未開始 |
+| 三 | 角落加了廣告的影片 | 未開始 |
+| 四 | 插入廣告片段的影片 | 未開始 |
+
+## 安裝
+
+需要 Python 3.12 以上和 [uv](https://docs.astral.sh/uv/)，Windows、Linux、macOS 都可以。
+
+```
+git clone https://github.com/HoDZadkiel/ClipTwin
+cd ClipTwin
+uv tool install .
+```
+
+要讀 iPhone 的 HEIC 照片，最後一行改成 `uv tool install ".[heic]"`。
+
+## 圖形介面
+
+```
+cliptwin app
+```
+
+會用瀏覽器開啟，只有這台電腦連得到。
+
+1. **資料夾**：加入要檢查的資料夾，按「掃描全部並比對」。上方會顯示進度，可以隨時停止，下次接著做。
+2. **重複**：程式認為是同一張的圖，標出建議保留哪一張。點圖片可以並排或重疊比較。
+3. **待確認**：太小或差異介於中間的圖，按「是重複」或「不是重複」。
+4. **判斷紀錄**：你標記過的結果，重新掃描後仍會保留，也可以復原。
+
+鍵盤：`↑` `↓` 換組，`Y` 是重複，`N` 不是重複。
+
+## 命令列
+
+```
+cliptwin run D:\Photos          掃描加比對，一次做完
+cliptwin run                    之前掃過的資料夾全部更新一次，適合放進工作排程器
+cliptwin list                   列出群組
+cliptwin show 1a2b3c4d5e        看一組的比對依據
+cliptwin judge 1a2b3c4d5e yes   標記是重複（no 是不是）
+cliptwin export -o 結果.csv --format csv
+cliptwin folders                看資料夾清單
+cliptwin doctor                 檢查環境
+```
+
+只掃描用 `scan`，只比對用 `match`。所有指令加 `--help` 會列出選項。
+
+結束代碼：0 成功、1 有資料夾沒完成、2 用法錯誤、3 已有另一個工作在執行、130 被停止。
+
+## 判斷方式
+
+- **同一張**：每張圖存一個 256 位元的畫面雜湊，相近的再用縮圖複核，位移和局部差異都很小才算。
+- **不會當成同一張**：連拍、畫面中有東西走動、局部被改過的圖。
+- **建議保留**：像素最多的；像素相同時選檔案較大的。被放大過的圖像素也多，程式分不出來，請自己看。
+
+門檻與測試結果見 [docs/evaluation.md](docs/evaluation.md)，架構見 [docs/architecture.md](docs/architecture.md)。
+
+## 用自己的照片驗收
+
+```
+cliptwin testset make D:\原圖 D:\cliptwin-test
+cliptwin testset eval D:\cliptwin-test
+```
+
+`make` 會挑最多 200 張原圖，產生各種尺寸、品質和模擬連拍；原圖不會改動。有真的連拍照片時，每組放一個子資料夾，加上 `--bursts D:\連拍`。
+
+## 開發
+
+```
+uv sync
+uv run pytest
+```
+
+授權：Apache-2.0

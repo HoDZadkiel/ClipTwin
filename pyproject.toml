@@ -1,0 +1,37 @@
+[project]
+name = "cliptwin"
+version = "0.1.0"
+description = "找出重複或改過的圖片與影片：不同解析度、重新轉檔、角落加廣告、插入廣告片段"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.0",
+    "pillow>=11.0",
+    "xxhash>=3.4",
+    "typer>=0.12",
+    "platformdirs>=4.0",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+]
+
+[project.optional-dependencies]
+heic = ["pillow-heif>=0.20"]
+
+[project.scripts]
+cliptwin = "cliptwin.cli:app"
+
+[dependency-groups]
+dev = ["pytest>=8.0", "httpx>=0.27"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cliptwin"]
+
+[tool.pytest.ini_options]
+testpaths = ["src/tests"]
+pythonpath = ["src"]
+addopts = "-ra"

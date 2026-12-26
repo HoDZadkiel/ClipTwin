@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClipTwin</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header>
+  <h1>ClipTwin</h1>
+  <nav aria-label="主要頁面">
+    <button type="button" data-view="folders">資料夾</button>
+    <button type="button" data-view="same">重複 <span id="n-same"></span></button>
+    <button type="button" data-view="review">待確認 <span id="n-review"></span></button>
+    <button type="button" data-view="judged">判斷紀錄</button>
+    <button type="button" data-view="errors">讀取失敗 <span id="n-errors"></span></button>
+  </nav>
+</header>
+<section id="job" aria-live="polite" hidden>
+  <div><strong id="job-phase"></strong> <span id="job-count"></span></div>
+  <progress id="job-bar"></progress>
+  <button type="button" id="job-stop">停止</button>
+</section>
+<main id="main" tabindex="-1"></main>
+<div id="toast" role="status" hidden></div>
+
+<dialog id="picker" aria-labelledby="picker-title">
+  <h2 id="picker-title">選擇資料夾</h2>
+  <p id="picker-path" class="path"></p>
+  <ul id="picker-list"></ul>
+  <footer>
+    <button type="button" id="picker-cancel">取消</button>
+    <button type="button" id="picker-ok" class="primary">加入這個資料夾</button>
+  </footer>
+</dialog>
+
+<dialog id="compare" aria-labelledby="compare-title">
+  <div class="compare-top">
+    <h2 id="compare-title">並排比較</h2>
+    <button type="button" id="mode-side" aria-pressed="true">並排</button>
+    <button type="button" id="mode-over" aria-pressed="false">重疊</button>
+    <button type="button" id="compare-close">關閉</button>
+  </div>
+  <div id="stage" class="side">
+    <figure><img id="img-a" alt=""><figcaption id="cap-a"></figcaption></figure>
+    <figure><img id="img-b" alt=""><figcaption id="cap-b"></figcaption></figure>
+  </div>
+  <label id="slider-label" hidden>左邊是建議保留的，右邊是另一個版本
+    <input type="range" id="slider" min="0" max="100" value="50"></label>
+  <p id="compare-evidence" class="muted"></p>
+</dialog>
+<script src="/static/app.js"></script>
+</body>
+</html>
