@@ -11,7 +11,7 @@
 3. 角落加了廣告的影片
 4. 插入廣告片段的影片
 
-使用方式是圖形介面加命令列（使用者 2026-12-26 決定）。
+使用方式是圖形介面加命令列（使用者 2026-12-26 決定），再加 MCP（2026-12-27）。
 
 ## 技術棧
 
@@ -31,6 +31,7 @@ src/cliptwin/        套件本體
   jobs.py            工作執行、進度、停止（CLI 與 UI 共用）
   report.py          查詢、判斷、匯出（CLI 與 UI 共用）
   cli.py             命令列
+  mcp_server.py      給 AI 程式用的 MCP 伺服器
   ui/                圖形介面：server.py、window.py（桌面視窗）與 static/
   testset.py         產生測試資料與驗收
 src/tests/           測試
@@ -50,6 +51,7 @@ DEVLOG.md            工作紀錄
 - 資料庫結構只能在 `db.MIGRATIONS` 後面追加，不改已發行的項目
 - UI 只綁 127.0.0.1；檔案只能用資料庫編號取得，不接受路徑（`/api/browse` 只回子資料夾名稱）；寫入端點要有 `X-ClipTwin` 標頭；前端不用 `innerHTML`、`eval`，不載入外部資源
 - 依階段推進，每完成一個階段停下來讓使用者驗收
+- MCP 不得加入新增資料夾、回傳圖片、移動或刪除檔案的工具；標記判斷維持預設關閉
 - 發行檔不得包含 GPL 套件（例如 pillow-heif 的 wheel 內含 x265）；打包方式見 `docs/packaging.md`
 - 不搬 AGPL 專案（例如 Video Duplicate Finder）的程式碼進來
 - 使用者的圖片、影片、測試資料與資料庫不進版控

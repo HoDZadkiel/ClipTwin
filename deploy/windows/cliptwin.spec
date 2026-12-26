@@ -12,7 +12,7 @@ a = Analysis(  # noqa: F821
     [str(HERE / "entry.py")],
     pathex=[str(ROOT / "src")],
     datas=collect_data_files("cliptwin", excludes=["**/__pycache__"]) + copy_metadata("pythonnet") + copy_metadata("clr_loader"),
-    hiddenimports=collect_submodules("cliptwin") + collect_submodules("uvicorn") + ["webview.platforms.winforms"],
+    hiddenimports=collect_submodules("cliptwin") + collect_submodules("uvicorn") + ["webview.platforms.winforms", "mcp.server.stdio"],
     excludes=["tkinter", "setuptools", "pytest", "httpx", "pillow_heif"],  # pillow-heif 的 wheel 內含 GPL 的 x265，不能放進發行檔
 )
 pyz = PYZ(a.pure)  # noqa: F821

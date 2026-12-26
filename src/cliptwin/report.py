@@ -61,7 +61,7 @@ def full_path(m: dict) -> str:
     return str(Path(m["root"]) / m["rel_path"])
 
 
-def judge_group(con: Connection, gid: str, duplicate: bool, member: int | None = None) -> int:
+def judge_group(con: Connection, gid: str, duplicate: bool, member: int | None = None, source: str = "user") -> int:
     """把組內的檔案（或其中一個）標記為和「建議保留」那張是／不是同一張，並立刻重新分組。"""
     from cliptwin.match import regroup
 
@@ -76,8 +76,8 @@ def judge_group(con: Connection, gid: str, duplicate: bool, member: int | None =
     if not others:
         raise LookupError("這些檔案的內容完全相同，不需要判斷")
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    con.executemany("INSERT OR REPLACE INTO judgments VALUES (?,?,?,?)",
-                    [(*pair(lead, h), int(duplicate), now) for h in sorted(others)])
+    con.executemany("INSERT OR REPLACE INTO judgments(a, b, duplicate, decided_at, source) VALUES (?,?,?,?,?)",
+                    [(*pair(lead, h), int(duplicate), now, source) for h in sorted(others)])
     regroup(con)
     return len(others)
 
@@ -88,7 +88,7 @@ def judgments(con: Connection) -> list[dict]:
                            JOIN roots ro ON ro.id=m.root_id JOIN features f USING (content_hash)
                            WHERE content_hash=? AND missing=0 LIMIT 1""", (h,)).fetchone()
         return dict(r) if r else None
-    return [{"a": r["a"], "b": r["b"], "duplicate": bool(r["duplicate"]), "decided_at": r["decided_at"],
+    return [{"a": r["a"], "b": r["b"], "duplicate": bool(r["duplicate"]), "decided_at": r["decided_at"], "source": r["source"],
              "files": [one(r["a"]), one(r["b"])]}
             for r in con.execute("SELECT * FROM judgments ORDER BY decided_at DESC, a, b LIMIT 500")]
 

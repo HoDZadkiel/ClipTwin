@@ -1,3 +1,16 @@
+## 2026-12-27
+
+### 修改內容（Changes）
+- 依使用者要求加上 MCP（`cliptwin mcp`）；安裝程式把 `cliptwin` 加入 PATH；版本 0.2.0
+- 背景掃描移到 `jobs.Background`，UI 與 MCP 共用；`judgments` 加 `source` 欄位
+
+### 問題與解法（Problems & Solutions）
+- Claude Code 在 Windows 關閉 MCP 時只等 300 毫秒 → 結束時直接把工作記成已停止，不等掃描執行緒
+- NSIS 會截斷超過 1024 字的 PATH → 改由 `cliptwin.exe` 修改登錄檔
+
+### 待辦事項（TODO）
+- 在真的 Windows 接 Claude Code 試一次
+
 ## 2026-12-26
 
 ### 修改內容（Changes）

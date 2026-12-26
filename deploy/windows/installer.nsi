@@ -52,7 +52,7 @@ VIAddVersionKey /LANG=1028 "LegalCopyright" "HoDZadkiel"
     ${IfNot} ${Errors}
       ${ExitDo}
     ${EndIf}
-    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ClipTwin 還在執行。請先關閉視窗，再按「重試」。" /SD IDCANCEL IDRETRY +2
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ClipTwin 還在執行。請關閉 ClipTwin 視窗、終端機裡的 cliptwin，以及正在使用它的 AI 程式（例如 Claude Code），再按「重試」。" /SD IDCANCEL IDRETRY +2
     Abort "已取消"
   ${Loop}
 !macroend
@@ -94,9 +94,20 @@ Section "桌面捷徑" SecDesktop
   CreateShortcut "$DESKTOP\ClipTwin.lnk" "$INSTDIR\ClipTwinApp.exe"
 SectionEnd
 
+; PATH 由 cliptwin.exe 自己改：NSIS 的字串最長 1024 字，會截斷較長的 PATH
+Section "在終端機使用 cliptwin 指令（加入 PATH）" SecPath
+  nsExec::Exec '"$INSTDIR\cliptwin.exe" path add'
+  Pop $0
+  ${If} $0 != 0
+    DetailPrint "沒有加入 PATH，要用完整路徑執行 cliptwin.exe"
+  ${EndIf}
+SectionEnd
+
 Section "un.ClipTwin 程式" UnApp
   SectionIn RO
   !insertmacro WaitClosed "$INSTDIR"
+  nsExec::Exec '"$INSTDIR\cliptwin.exe" path remove'
+  Pop $0
   Delete "$INSTDIR\ClipTwinApp.exe"
   Delete "$INSTDIR\cliptwin.exe"
   Delete "$INSTDIR\THIRD-PARTY-LICENSES.txt"

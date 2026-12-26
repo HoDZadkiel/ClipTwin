@@ -1,6 +1,6 @@
 # ClipTwin
 
-找出重複或改過的圖片與影片。圖形介面和命令列共用同一份資料，只讀取檔案、列出結果，**沒有移動或刪除檔案的功能**。
+找出重複或改過的圖片與影片。圖形介面、命令列和 MCP（給 AI 程式用）共用同一份資料，只讀取檔案、列出結果，**沒有移動或刪除檔案的功能**。
 
 | 階段 | 找什麼 | 狀態 |
 | --- | --- | --- |
@@ -11,7 +11,7 @@
 
 ## 安裝
 
-**Windows**：執行 `ClipTwin-<版本>-windows-x64-setup.exe`，裝好後從開始功能表或桌面開啟 ClipTwin。不必裝 Python，也不需要系統管理員。安裝檔沒有數位簽章，Windows 可能會跳出「已保護您的電腦」，要按「其他資訊」→「仍要執行」。安裝檔不在 repo 裡，產生方式見 [docs/packaging.md](docs/packaging.md)。
+**Windows**：執行 `ClipTwin-<版本>-windows-x64-setup.exe`，裝好後從開始功能表或桌面開啟 ClipTwin。不必裝 Python，也不需要系統管理員。安裝檔沒有數位簽章，Windows 可能會跳出「已保護您的電腦」，要按「其他資訊」→「仍要執行」。升級時直接執行新版安裝檔，掃描結果和判斷都會保留。安裝檔不在 repo 裡，產生方式見 [docs/packaging.md](docs/packaging.md)。
 
 安裝版不能讀 iPhone 的 HEIC 照片；需要時請用下面的方式從原始碼安裝。
 
@@ -44,7 +44,7 @@ cliptwin app
 
 ## 命令列
 
-Windows 安裝版的命令列是安裝資料夾裡的 `cliptwin.exe`，預設在 `%LOCALAPPDATA%\Programs\ClipTwin`。
+Windows 安裝版會把 `cliptwin` 加入 PATH（安裝時可以取消勾選）。裝好後要開新的終端機才會生效。
 
 ```
 cliptwin run D:\Photos          掃描加比對，一次做完
@@ -60,6 +60,36 @@ cliptwin doctor                 檢查環境
 只掃描用 `scan`，只比對用 `match`。所有指令加 `--help` 會列出選項。
 
 結束代碼：0 成功、1 有資料夾沒完成、2 用法錯誤、3 已有另一個工作在執行、130 被停止。
+
+## 接到 AI 程式（MCP）
+
+先在 ClipTwin 加入資料夾，再執行 `cliptwin mcp --config`，它會印出填好路徑的設定。
+
+Claude Code：
+
+```
+claude mcp add --scope user cliptwin -- cliptwin mcp
+```
+
+Claude Desktop 等用 JSON 設定的程式（`command` 建議用 `--config` 印出的完整路徑）：
+
+```json
+{
+  "mcpServers": {
+    "cliptwin": { "command": "cliptwin", "args": ["mcp"] }
+  }
+}
+```
+
+接好後可以直接問，例如「更新 ClipTwin 的掃描，列出最占空間的十組重複圖片」。
+
+| 工具 | 做什麼 | 預設 |
+| --- | --- | --- |
+| `cliptwin_query` | 查總覽、進度、群組、比對依據、讀取失敗、判斷紀錄 | 開啟 |
+| `cliptwin_scan` | 重新掃描已加入的資料夾，或停止掃描 | 開啟 |
+| `cliptwin_judge` | 標記是不是重複，會註明是 AI 標的，可以在 UI 復原 | 關閉，加 `--allow-judge` 開啟 |
+
+AI 不能加入新資料夾、看圖，也不能移動或刪除檔案。檔名和路徑會送到你用的 AI 服務。
 
 ## 判斷方式
 

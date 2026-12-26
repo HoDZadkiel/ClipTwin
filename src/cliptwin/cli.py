@@ -209,6 +209,30 @@ def app_command(browser: Annotated[bool, typer.Option("--browser", help="用瀏�
         serve(home, port, open_browser)
 
 
+@app.command("mcp")
+def mcp_command(allow_judge: Annotated[bool, typer.Option("--allow-judge", help="也讓 AI 標記是不是重複；預設只能查詢和掃描")] = False,
+                config: Annotated[bool, typer.Option("--config", help="顯示接到 AI 程式的設定後結束")] = False,
+                data_dir: DataDir = None) -> None:
+    """給 AI 程式（例如 Claude Code）用的 MCP 伺服器，由 AI 程式自己啟動。"""
+    from cliptwin import mcp_server
+
+    if config:
+        typer.echo(mcp_server.client_config(allow_judge, data_dir))
+    else:
+        mcp_server.serve(_data_dir(data_dir), allow_judge)
+
+
+@app.command("path", hidden=True)
+def path_command(action: Annotated[str, typer.Argument(help="add 或 remove")]) -> None:
+    """安裝程式用：把這個執行檔的資料夾加進／移出使用者的 PATH。"""
+    from cliptwin import winpath
+
+    if sys.platform != "win32" or not getattr(sys, "frozen", False) or action not in ("add", "remove"):
+        typer.echo("只給 Windows 安裝程式使用", err=True)
+        raise typer.Exit(2)
+    winpath.update(str(Path(sys.executable).parent), add=action == "add")
+
+
 @app.command()
 def doctor(data_dir: DataDir = None) -> None:
     """檢查環境與資料庫。"""

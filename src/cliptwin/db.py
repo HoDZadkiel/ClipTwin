@@ -79,6 +79,8 @@ MIGRATIONS = [
         started_at REAL NOT NULL, heartbeat REAL NOT NULL
     );
     """,
+    # 2：分得出判斷是使用者按的，還是 AI 透過 MCP 標的（user / agent）
+    "ALTER TABLE judgments ADD COLUMN source TEXT NOT NULL DEFAULT 'user'",
 ]
 
 

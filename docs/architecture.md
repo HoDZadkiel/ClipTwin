@@ -9,7 +9,7 @@
                                                             │
                                     jobs.py／report.py（共用）
                                        │              │
-                                     cli.py        ui/server.py ──> 瀏覽器
+                              cli.py、mcp_server.py   ui/server.py ──> 視窗／瀏覽器
 ```
 
 每個檔案只解碼一次。改門檻、標記判斷都只重跑後面的步驟。
@@ -26,9 +26,12 @@
 | 6 | 複核 | 量各區位移與局部差異，不看單純的像素差 | 縮小再壓縮的雜訊可以比連拍的差異還大；位移則分得很開 |
 | 7 | 分組 | 每張都要和代表（像素最多）是同一張才進組 | 避免 A≈B、B≈C 串成錯的大組 |
 | 8 | 候選搜尋 | 直接兩兩比對 | 三萬張 16 秒；超過十萬張再考慮索引 |
-| 9 | CLI 與 UI | 共用 `jobs.py`、`report.py` 與同一個資料庫；同時只跑一個工作 | 兩邊看到的結果與判斷一致 |
+| 9 | CLI、UI 與 MCP | 共用 `jobs.py`、`report.py` 與同一個資料庫；同時只跑一個工作 | 兩邊看到的結果與判斷一致 |
 | 10 | UI 形式 | 同一份網頁，Windows 用 pywebview（WebView2）開成桌面視窗；開不了時改用瀏覽器（使用者 2026-12-26 決定包成 Windows App） | 前端只寫一份；和 FileAtlas 的設定 App 同一種做法 |
 | 11 | Windows 發行 | PyInstaller onedir 加 NSIS 安裝程式，只裝給目前使用者；在 Linux 用 Wine 打包 | 不用 GitHub Actions 的付費分鐘，也不需要 Windows 電腦。見 `docs/packaging.md` |
+| 12 | MCP（使用者 2026-12-27 要求提前做） | `cliptwin mcp`，stdio，用官方 `mcp` 套件。預設兩個工具：查詢、重新掃描 | 工具說明會占 token，所以合併成少數幾個 |
+| 13 | AI 的權限 | 只能掃描使用者加入的資料夾；標記判斷要加 `--allow-judge`；不回傳圖片 | 讀取範圍由使用者決定。AI 看不到圖，判斷卻會蓋過程式的結果，所以預設關閉，開啟時記 `judgments.source='agent'` |
+| 14 | PATH | 安裝時由 `cliptwin.exe path add` 修改使用者的 PATH | NSIS 字串最長 1024 字，會截斷較長的 PATH |
 
 ## 判定結果
 
@@ -54,6 +57,7 @@
 
 - 只在桌面視窗：系統的資料夾對話框
 - 只在 UI：並排與重疊比較、判斷復原、開啟檔案所在資料夾
+- MCP 能做的：查詢、重新掃描、停止；標記判斷要另外開啟
 - 只在 CLI：指定同時處理幾個檔案、`--allow-empty`、只跑比對、`doctor`、`testset`
 
 ## UI 的安全

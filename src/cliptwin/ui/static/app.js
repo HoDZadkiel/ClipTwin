@@ -203,7 +203,7 @@ async function judgedView() {
     el("p", { className: "muted", textContent: "重新掃描後仍會保留。復原後會回到程式原本的判斷。" }),
     el("div", { className: "card" }, el("table", {},
       el("thead", {}, el("tr", {}, ...["判斷", "檔案", "時間", ""].map((t) => el("th", { textContent: t })))),
-      el("tbody", {}, ...rows.map((r) => el("tr", {}, el("td", { textContent: r.duplicate ? "是重複" : "不是重複" }),
+      el("tbody", {}, ...rows.map((r) => el("tr", {}, el("td", { textContent: `${r.duplicate ? "是重複" : "不是重複"}${r.source === "agent" ? "（AI 標記）" : ""}` }),
         el("td", {}, cell(r.files[0]), el("br"), cell(r.files[1])), el("td", { textContent: when(r.decided_at) }),
         el("td", {}, el("button", { type: "button", textContent: "復原", on: { click: guard(async () => {
           await api("/api/judgments/undo", { a: r.a, b: r.b }); await refresh(); await show("judged", true);

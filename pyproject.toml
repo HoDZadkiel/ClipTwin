@@ -1,6 +1,6 @@
 [project]
 name = "cliptwin"
-version = "0.1.0"
+version = "0.2.0"
 description = "找出重複或改過的圖片與影片：不同解析度、重新轉檔、角落加廣告、插入廣告片段"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -12,6 +12,7 @@ dependencies = [
     "platformdirs>=4.0",
     "fastapi>=0.115",
     "uvicorn>=0.30",
+    "mcp>=2.4",
 ]
 
 [project.optional-dependencies]

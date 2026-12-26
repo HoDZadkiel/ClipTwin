@@ -160,34 +160,10 @@ def create_app(data_dir: Path, hosts: set[str], token: str) -> FastAPI:
         targets = [Path(f) for f in body.folders] or [Path(f["path"]) for f in report.folders(con)]
         if not targets:
             raise HTTPException(400, "請先加入資料夾")
-        started = threading.Event()
-        problem: list[str] = []
-
-        def work() -> None:
-            own = connect(data_dir)
-            try:
-                with jobs.Job(own, SOURCE) as job:
-                    started.set()
-                    ok, bad = jobs.run_scans(own, data_dir, targets, job, allow_empty=body.allow_empty)
-                    r = jobs.run_match(own, job)
-                    lines = [f"{p}：{jobs.describe_scan(s)}" for p, s in ok] + [f"{p}：已停止，{why}" for p, why in bad]
-                    job.finish("failed" if bad else "done", "\n".join([*lines, f"比對：{jobs.describe_match(r)}"]))
-            except jobs.JobBusy as exc:
-                problem.append(str(exc))
-            except jobs.Cancelled:
-                pass  # 狀態已由 Job 記下
-            except Exception:  # noqa: BLE001 — 訊息已寫進 job，畫面會顯示
-                import logging
-
-                logging.getLogger(__name__).exception("掃描失敗")
-            finally:
-                started.set()
-                own.close()
-
-        threading.Thread(target=work, daemon=True, name="cliptwin-job").start()
-        started.wait(5)
-        if problem:
-            raise HTTPException(409, problem[0])
+        try:
+            jobs.Background(data_dir, SOURCE, targets, body.allow_empty)
+        except jobs.JobBusy as exc:
+            raise HTTPException(409, str(exc)) from None
         return {}
 
     @app.post("/api/stop")

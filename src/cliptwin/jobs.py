@@ -3,8 +3,10 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import sqlite3
+import threading
 import time
 import uuid
 from collections.abc import Callable
@@ -128,3 +130,56 @@ def run_scans(con: sqlite3.Connection, data_dir: Path, folders: list[Path], job:
 
 def run_match(con: sqlite3.Connection, job: Job) -> MatchResult:
     return match_images(con, progress=job.update)
+
+
+class Background:
+    """在背景執行緒掃描並比對；UI 與 MCP 共用。已有工作在執行時，建構會丟出 JobBusy。"""
+
+    def __init__(self, data_dir: Path, source: str, folders: list[Path], allow_empty: bool = False) -> None:
+        self.data_dir, self.source, self.folders, self.allow_empty = data_dir, source, folders, allow_empty
+        self.token = ""
+        self._busy: JobBusy | None = None
+        started = threading.Event()
+        self.thread = threading.Thread(target=self._work, args=(started,), daemon=True, name="cliptwin-job")
+        self.thread.start()
+        started.wait()
+        if self._busy:
+            raise self._busy
+
+    def _work(self, started: threading.Event) -> None:
+        from cliptwin.db import connect
+
+        con = None
+        try:
+            con = connect(self.data_dir)
+            with Job(con, self.source) as job:
+                self.token = job.token
+                started.set()
+                ok, bad = run_scans(con, self.data_dir, self.folders, job, allow_empty=self.allow_empty)
+                r = run_match(con, job)
+                lines = [f"{p}：{describe_scan(s)}" for p, s in ok] + [f"{p}：已停止，{why}" for p, why in bad]
+                job.finish("failed" if bad else "done", "\n".join([*lines, f"比對：{describe_match(r)}"]))
+        except JobBusy as exc:
+            self._busy = exc
+        except Cancelled:
+            pass  # 狀態已由 Job 記下
+        except Exception:  # noqa: BLE001 — 訊息已寫進 job，畫面會顯示
+            logging.getLogger(__name__).exception("掃描失敗")
+        finally:
+            started.set()
+            if con is not None:
+                con.close()
+
+    def abandon(self, message: str) -> None:
+        """行程馬上要結束時用：立刻記成已停止，不等執行緒。已存檔的部分下次會接著做。"""
+        from cliptwin.db import connect
+
+        if not self.thread.is_alive():
+            return
+        con = connect(self.data_dir)
+        try:
+            con.execute("UPDATE job SET state='stopped', message=? WHERE id=1 AND token=? AND state='running'",
+                        (message, self.token))
+            con.commit()
+        finally:
+            con.close()
