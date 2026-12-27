@@ -6,6 +6,7 @@ build/
 dist/
 .venv/
 venv/
+env/
 .pytest_cache/
 .ruff_cache/
 
@@ -15,15 +16,20 @@ venv/
 !.env.example
 *.key
 *.pem
+*.p12
+*.pfx
 
 # 本機資料：使用者的圖片、影片、資料庫與測試資料都不進版控
 *.db
 *.db-wal
 *.db-shm
+*.sqlite3
+*.log
 /testdata/
 /samples/
 
 # OS / 編輯器
+node_modules/
 .DS_Store
 Thumbs.db
 desktop.ini

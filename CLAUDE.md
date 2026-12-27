@@ -38,9 +38,27 @@ src/tests/           測試
 src/scripts/         打包與圖示
 deploy/windows/      PyInstaller 與 NSIS 設定
 docs/                架構與測試結果
-todo.md              待辦的唯一正本
+REQUIREMENTS.md      需求與決策的唯一正本
+TODO.md              待辦與進度的唯一正本
+ClipTwin_計畫.html   由 TODO.md 產生的唯讀網頁，不要手改
 DEVLOG.md            工作紀錄
 ```
+
+## 資訊寫在哪裡
+
+每種資訊只有一個正本，其他地方只引用，不複製。
+
+| 資訊 | 唯一正本 | 何時寫 |
+|------|----------|--------|
+| 需求、使用者的偏好與決策 | `REQUIREMENTS.md` | 使用者說出或同意的當次對話 |
+| 待辦、已知問題、進度 | `TODO.md` | 發現或完成的當下 |
+| 做過什麼、怎麼解決 | `DEVLOG.md` | 對話結束前 |
+| 架構、測試結果、打包方式 | `docs/` | 需要長篇說明時；使用者的決策仍寫回 `REQUIREMENTS.md` |
+
+- 開始工作前先讀 `REQUIREMENTS.md` 與 `TODO.md`。兩者與程式碼不一致時先問，不要自行選一邊
+- 沒得到答案的需求寫進 `REQUIREMENTS.md` 的「待確認」
+- 完成狀態只由 agent 更新：對照完成條件查證 → 在 `TODO.md` 打勾並寫 `確認：YYYY-MM-DD，依據` → 用 `project-plan` skill 重新產生計畫網頁。自己檢查不到的，請使用者提供證據
+- 不要另開 `NOTES.md`、`plan.md` 之類的檔案
 
 ## 規則
 
@@ -60,4 +78,4 @@ DEVLOG.md            工作紀錄
 
 私人 repo，直接 commit 到 `main`。push 前在本機跑 `pytest`；不使用 GitHub Actions（免費額度已用完）。不要 force push。
 
-有檔案修改、除錯或決策時，把紀錄寫進 `DEVLOG.md`：日期當標題，下面分「修改內容」「問題與解法」「待辦事項」條列。
+有檔案修改、除錯或決策時，把紀錄寫進 `DEVLOG.md`：日期當標題，下面分「修改內容」「問題與解法」「待辦事項」條列。新紀錄加在檔尾。「待辦事項」只列這次新增的項目，一項一行，行尾標「→ TODO.md」。

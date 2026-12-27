@@ -29,3 +29,22 @@
 
 ### 待辦事項（TODO）
 - 用真實照片驗收、在 Windows 實際操作（見 todo.md）
+
+## 2026-12-27
+
+### 修改內容（Changes）
+- 從 GitHub 取回專案，依 project-init 補上 `REQUIREMENTS.md`，並在 `CLAUDE.md` 加上「資訊寫在哪裡」
+- `todo.md` 改名為 `TODO.md`，查證後改寫成 project-plan 格式，產生 `ClipTwin_計畫.html`
+- 在 Windows 11 執行全部 48 個測試，通過；更新 `docs/packaging.md` 的測試範圍
+- `.gitignore` 補上金鑰、紀錄檔與依賴資料夾的規則
+
+### 問題與解法（Problems & Solutions）
+- project-init 的腳本不寫入非空資料夾 → 專案結構已符合 software 類型，只手動補缺少的文件
+- 原本的 DEVLOG 由新到舊 → 舊條目不動，從這一筆起加在檔尾
+
+### 待辦事項（TODO）
+- 在這台 Windows 打包出安裝檔，要先安裝 NSIS → TODO.md「第 1 階段」
+- 掃描第一階段的安全問題 → TODO.md「第 1 階段」
+- 訂出影片測試資料與驗收標準 → TODO.md「第 2 階段」
+- 確認 ffmpeg 與 fpcalc 的取得方式 → TODO.md「第 2 階段」
+- 命令列加入影片群組 → TODO.md「第 2 階段」
