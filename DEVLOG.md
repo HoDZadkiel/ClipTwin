@@ -48,3 +48,168 @@
 - 訂出影片測試資料與驗收標準 → TODO.md「第 2 階段」
 - 確認 ffmpeg 與 fpcalc 的取得方式 → TODO.md「第 2 階段」
 - 命令列加入影片群組 → TODO.md「第 2 階段」
+
+### 修改內容（Changes）
+- 安裝 NSIS 3.13，第一次在 Windows 打包出 `dist/ClipTwin-0.2.0-windows-x64-setup.exe`，沒有執行安裝
+- 修改 `deploy/windows/installer.nsi`，更新 `docs/packaging.md` 與 `TODO.md`
+
+### 問題與解法（Problems & Solutions）
+- Windows 版 NSIS 找不到 `${SOURCE}/*` → 改用 `\*`
+
+### 待辦事項（TODO）
+- 在 Linux 重新打包一次 → TODO.md「第 1 階段」
+
+### 修改內容（Changes）
+- 在 Windows 11 安裝 0.2.0 並實際操作，結果寫進 `docs/packaging.md` 與 `TODO.md`；沒有改程式碼
+
+### 問題與解法（Problems & Solutions）
+- 程式開著時重裝不會提醒 → 原因是 NSIS 的 `${Errors}` 讀取後會清除旗標；已用小程式重現，尚未修正
+- Claude 桌面版直接在 `%LOCALAPPDATA%` 建立的檔案只有它自己看得到 → 改從終端機面板執行安裝
+
+### 待辦事項（TODO）
+- 修正重裝提醒失效 → TODO.md「第 1 階段」
+
+### 修改內容（Changes）
+- 修正 `deploy/windows/installer.nsi` 的 `WaitClosed`，重新打包並安裝 0.2.0
+- 實測重裝提醒與「開啟所在資料夾」，更新 `docs/packaging.md` 與 `TODO.md`
+
+### 問題與解法（Problems & Solutions）
+- 程式開著時重裝不會提醒 → 每次開檔後立刻把結果記到變數，不再依賴會被清除的錯誤旗標
+- 開啟所在資料夾時檔案沒有反白 → 直接執行 `explorer /select` 也一樣，不是 ClipTwin 的問題，不修改
+
+### 待辦事項（TODO）
+- 測試升級、移除，以及掃描中關閉視窗 → TODO.md「第 1 階段」
+
+### 修改內容（Changes）
+- 在 Windows 11 測試從 0.1.0 升級、移除、掃描中關閉視窗，全部通過；更新 `docs/packaging.md` 與 `TODO.md`
+
+### 問題與解法（Problems & Solutions）
+- 沒有 0.1.0 的安裝檔 → 從 commit `3c89663` 在暫存資料夾重新打包，只改 `File /r` 的路徑寫法
+
+### 待辦事項（TODO）
+- （可選）移除時勾選「一併刪除資料」 → TODO.md「第 1 階段」
+
+### 修改內容（Changes）
+- 用使用者提供的圖片跑驗收，並測裁切、模糊、噪訊、缺損等情境，結果寫進 `docs/evaluation.md`；程式沒有修改
+- 更新 `REQUIREMENTS.md`「待確認」、`TODO.md` 與計畫網頁
+
+### 問題與解法（Problems & Solutions）
+- 驗收未通過 → 一組連拍其實是同一次快門的兩個檔案，屬於資料問題；原圖也全是漫畫頁，所以驗收項目不打勾
+- 現有程式找不到裁切與缺損 → 試跑 SIFT 加幾何對齊可以找到，但分不出連拍，只能列為待確認
+
+### 待辦事項（TODO）
+- 放寬幾乎空白頁面的複核 → TODO.md「第 1 階段」
+- 找出裁切、缺損、旋轉、翻轉的圖片（待使用者決定） → TODO.md「收件匣」
+
+### 修改內容（Changes）
+- 加入「第 1.5 階段：裁切或缺損的圖片」，並寫好驗收標準草案；更新 `REQUIREMENTS.md`（R-006）、`TODO.md`、`CLAUDE.md`、`docs/architecture.md`、`docs/evaluation.md` 與計畫網頁，沒有改程式
+
+### 問題與解法（Problems & Solutions）
+- 程式訊息與文件已使用「第二階段」等編號 → 新階段用 1.5，影片階段不重新編號
+
+### 待辦事項（TODO）
+- 確認第 1.5 階段的驗收標準 → TODO.md「第 1.5 階段」
+
+### 修改內容（Changes）
+- 第 1.5 階段的驗收標準定案，全文從 `docs/evaluation.md` 移到 `REQUIREMENTS.md` R-007；`TODO.md` 打勾並更新計畫網頁，沒有改程式
+
+### 修改內容（Changes）
+- `src/cliptwin/verify.py`：差異最大的一區不超過 3 個灰階時不看 `peak`；`VERIFY_VERSION` 改為 2
+- `src/tests/test_features.py`：加 2 個幾乎空白頁面的測試；50 個測試全部通過
+- 更新 `docs/evaluation.md`、`TODO.md` 與計畫網頁
+
+### 問題與解法（Problems & Solutions）
+- 2 頁漫畫的 8 個縮小版沒找回 → 一般區差異接近 0，`peak` 倍數被放大；改用實際灰階差判斷是不是壓縮雜訊
+- 門檻先試 4 灰階，會多放過 15 個小修改 → 收緊到 3，只多放過 2 個
+
+### 待辦事項（TODO）
+- 無新增
+
+### 修改內容（Changes）
+- 用 Claude Code 2.1.358 接安裝版的 MCP，測查詢、重新掃描與三種關閉方式，全部通過；更新 `docs/packaging.md`、`TODO.md` 與計畫網頁，沒有改程式
+
+### 問題與解法（Problems & Solutions）
+- 強制結束 Claude Code 或 MCP 伺服器後，60 秒內重新掃描會顯示已有工作在執行 → 屬於原本的設計（心跳逾時 60 秒），逾時後會自動接著掃
+
+### 待辦事項（TODO）
+- 無新增
+
+## 2026-12-27
+
+### 修改內容（Changes）
+- 用 claude-security 以 low 強度掃描整個專案，報告在 `CLAUDE-SECURITY-20261227-081057/`；沒有改程式碼
+- 更新 `TODO.md` 與計畫網頁：掃描項目打勾，3 個漏洞各寫成一項待辦
+
+### 問題與解法（Problems & Solutions）
+- 報告只有 2 個發現，第 3 個（F3）併在 F1 之下 → 觸發條件與驗收方式不同，分開寫成待辦
+- 掃描只讀程式碼，沒有執行 → 另外在暫存資料夾用無害檔案實測 F1 與 F3（Pillow 12.3.0，專案鎖定 13.0.0），兩者都重現；F2 確認網址會放進程序參數，沒有在 Linux 上實測搶登入
+- 第一次實測假 `gswin32c.exe` 沒有被執行 → 原因是測試環境設了 `NoDefaultCurrentDirectoryInExePath`，取消後就會執行
+
+### 待辦事項（TODO）
+- 修正偽裝成圖片的 EPS 會啟動 Ghostscript → TODO.md「第 1 階段」
+- 修正 ICO 與 ICNS 可繞過像素上限 → TODO.md「第 1 階段」
+- 修正登入代碼出現在瀏覽器的程序參數 → TODO.md「第 1 階段」
+
+### 修改內容（Changes）
+- `src/cliptwin/decode.py`、`testset.py`：`Image.open` 只接受 `FORMATS` 列出的格式，擋下 EPS、WMF、ICO、ICNS
+- `src/cliptwin/ui/server.py`、`ui/window.py`：改用 `UiServer.open_browser()`，登入網址寫進 0600 的暫存檔，瀏覽器參數只有檔案路徑
+- 補 15 個測試，65 個測試全部通過；更新 `docs/architecture.md`、`TODO.md` 與計畫網頁
+
+### 問題與解法（Problems & Solutions）
+- 從本機檔案跳到登入網址再 303 導向時，Chrome 與 Firefox 不送 `SameSite=Strict` 的 cookie，登入失敗 → 改回傳同站頁面再跳到首頁
+- 掃描報告只列一處開瀏覽器的程式 → `window.py` 的 `run_without_window` 也有同樣問題，一起修
+
+### 待辦事項（TODO）
+- 無新增
+
+### 修改內容（Changes）
+- 重新打包 `dist/ClipTwin-0.2.0-windows-x64-setup.exe`（SHA-256 開頭 `2853a1e8`），包含空白頁複核與三個安全修正；版本號沒有改
+- 在這台電腦覆蓋安裝：安裝檔案與打包來源相同，PATH 不變，沒有建立 `%LOCALAPPDATA%\ClipTwin`
+- 安裝版檢查：偽裝的 EPS 與 ICO 記為讀取失敗、2 頁近空白漫畫判為 2 組重複、瀏覽器自動登入且參數沒有代碼、桌面視窗與 MCP 正常
+- `docs/packaging.md`：更新測試範圍
+
+### 問題與解法（Problems & Solutions）
+- 更新前後匯出的 JSON 不同 → 只多了複核用的 `gray` 欄，其他內容相同
+- 用強制結束關掉 `app --browser` 會留下登入暫存檔 → 裡面的代碼用過或程式結束後就無效，不另外處理
+
+### 待辦事項（TODO）
+- 無新增
+
+### 修改內容（Changes）
+- 在 WSL 的 Ubuntu 24.04 容器用 `build_on_linux.py` 重新打包成功（32.2 MB），69 個 DLL／PYD 和來源相同；`dist` 仍保留 Windows 打包的那一份
+- Linux 上從原始碼跑 65 個測試全部通過，包括登入暫存檔的權限檢查
+- 產出的安裝檔在 Wine 裡安裝、重裝、移除通過；程式直接在 Windows 執行，匯出結果和 Windows 打包版相同，桌面視窗可開啟與關閉
+- 更新 `docs/packaging.md`、`TODO.md` 與計畫網頁
+
+### 問題與解法（Problems & Solutions）
+- WSL 的 `sudo` 需要密碼 → 改用一次性的 Docker 容器，專案唯讀掛載，做完刪除容器與映像檔
+
+### 待辦事項（TODO）
+- 無新增
+
+## 2026-12-28
+
+### 修改內容（Changes）
+- 用 Krokiet 12.0.2 的命令列版跑同一份測試資料作對照，結果寫進 `docs/evaluation.md`；沒有改程式
+- 更新 `TODO.md` 與計畫網頁
+
+### 問題與解法（Problems & Solutions）
+- 命令列版的預設（Gradient、Nearest、差異 5）和視窗版不同，找回率低到不合理 → 從 12.0.2 原始碼查出視窗版預設（Mean、Lanczos3、差異 10）後重測
+- `testset eval` 要求和原圖同組，Krokiet 會把版本拆成幾組而被低估 → 另外計算「有配對」
+
+### 待辦事項（TODO）
+- 無新增
+
+## 2026-12-29
+
+### 修改內容（Changes）
+- `README.md`：加上目前狀態、測試結果、找不到的情況與授權，說明目前沒有安裝檔可以下載
+- 授權定為 Apache-2.0：加回 `LICENSE`，`pyproject.toml` 註明授權；`REQUIREMENTS.md` 新增 R-008
+- 專案改為公開；`CLAUDE.md` 的版控說明同步更新
+
+### 問題與解法（Problems & Solutions）
+- 公開會讓歷史第一版的 Apache-2.0 授權一起被看到 → 先請使用者決定授權再公開
+- 機密掃描報兩項高風險 → 都是誤報（「憑證」一詞與 `%LOCALAPPDATA%` 路徑）
+
+### 待辦事項（TODO）
+- 無新增

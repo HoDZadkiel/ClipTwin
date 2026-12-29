@@ -1,6 +1,6 @@
 """本機圖形介面的後端。只綁 127.0.0.1；所有功能都呼叫和命令列相同的模組。
 
-安全：啟動時產生一次性代碼，開啟頁面時換成 cookie；沒有 cookie 的請求一律拒絕，
+安全：啟動時產生一次性代碼，開啟頁面時換成 cookie；代碼不放進瀏覽器的程序參數；沒有 cookie 的請求一律拒絕，
 並檢查 Host（擋 DNS rebinding）與寫入請求的自訂標頭（擋其他網站代發）。
 圖片只能用資料庫裡的編號取得，網址不接受路徑。
 """
@@ -13,15 +13,17 @@ import socket
 import string
 import subprocess
 import sys
+import tempfile
 import threading
 import time
+import webbrowser
 from collections.abc import Iterator
 from pathlib import Path
 from sqlite3 import Connection
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -38,6 +40,10 @@ INLINE = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "jpe": "image/jpeg", "jfif"
           "png": "image/png", "webp": "image/webp", "gif": "image/gif", "bmp": "image/bmp"}
 CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; " \
       "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+
+def _go_to(url: str) -> str:
+    return f'<!DOCTYPE html><meta charset="utf-8"><title>ClipTwin</title><meta http-equiv="refresh" content="0;url={url}">'
 
 
 class RunIn(BaseModel):
@@ -86,7 +92,8 @@ def create_app(data_dir: Path, hosts: set[str], token: str) -> FastAPI:
             if given not in unused:
                 return Response("連結已使用過，請從 ClipTwin 重新開啟。", 403, media_type="text/plain; charset=utf-8")
             unused.clear()
-            r = RedirectResponse("/", 303)
+            # 不用 3xx：從 open_browser 的本機檔案跳過來時，SameSite=Strict 的 cookie 不會跟著重新導向送出
+            r = HTMLResponse(_go_to("/"), headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
             r.set_cookie(COOKIE, session, httponly=True, samesite="strict")
             return r
         if not secrets.compare_digest(request.cookies.get(COOKIE, ""), session):
@@ -274,6 +281,7 @@ class UiServer:
 
         connect(data_dir).close()
         self.data_dir = data_dir
+        self._login_page: Path | None = None
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         if sys.platform != "win32":  # Windows 的 SO_REUSEADDR 會讓兩個程式搶同一個埠
             self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -298,6 +306,15 @@ class UiServer:
                 raise RuntimeError("ClipTwin 的本機服務無法啟動")
             time.sleep(0.02)
 
+    def open_browser(self) -> None:
+        """開瀏覽器並登入。程序參數在 Linux 上所有帳號都看得到，所以只傳檔案路徑，
+        登入網址寫在只有自己能讀的檔案裡（mkstemp 的權限是 0600）。"""
+        fd, name = tempfile.mkstemp(prefix="cliptwin-", suffix=".html")
+        self._login_page = Path(name)
+        with open(fd, "w", encoding="utf-8") as f:
+            f.write(_go_to(self.url))
+        webbrowser.open(self._login_page.as_uri())
+
     def scanning(self) -> bool:
         """這個視窗啟動的掃描還在跑嗎（命令列啟動的不受關閉視窗影響，不算）。"""
         con = connect(self.data_dir)
@@ -320,17 +337,17 @@ class UiServer:
                 time.sleep(0.1)
         self._server.should_exit = True
         self._thread.join(timeout=5)
+        if self._login_page:
+            self._login_page.unlink(missing_ok=True)
 
 
 def serve(data_dir: Path, port: int = 0, open_browser: bool = True) -> None:
     """用瀏覽器開啟；在終端機按 Ctrl+C 結束。"""
-    import webbrowser
-
     server = UiServer(data_dir, port)
     server.start()
-    print(f"ClipTwin 已開啟：{server.url}\n按 Ctrl+C 結束。", flush=True)
+    print(f"ClipTwin 已開啟；瀏覽器沒有自動登入時，請開啟這個網址：\n{server.url}\n按 Ctrl+C 結束。", flush=True)
     if open_browser:
-        webbrowser.open(server.url)
+        server.open_browser()
     try:
         while True:
             time.sleep(1)

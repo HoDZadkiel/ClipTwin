@@ -14,7 +14,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 # 判斷規則或門檻改了就加一：只重跑比對，不重讀圖片
-VERIFY_VERSION = 1
+VERIFY_VERSION = 2
 
 CELLS = 6
 WORK_SIDE = 128
@@ -33,6 +33,7 @@ class Limits:
     same_flow90: float = 3.0
     same_worst: float = 0.25
     same_peak: float = 4.0
+    noise_gray: float = 3.0  # 差異最大的一區也不到這麼多灰階，就只是壓縮雜訊，不看 peak
     near_flow: float = 3.0
     near_worst: float = 0.60
     near_peak: float = 7.0
@@ -46,6 +47,7 @@ class PixelDiff:
     overall: float  # 整張的差異，相對於畫面對比
     worst: float    # 差異最大的一區
     peak: float     # 最大的一區是一般區的幾倍
+    gray: float     # 差異最大的一區差幾個灰階（0～255）
 
 
 def _prepare(gray: np.ndarray, w: int, h: int) -> np.ndarray:
@@ -91,18 +93,20 @@ def pixel_diff(a: np.ndarray, b: np.ndarray) -> PixelDiff:
         overall=float(np.sqrt((d * d).mean() / contrast)),
         worst=float(np.sqrt(r.max() / contrast)),
         peak=float(np.sqrt(r.max() / (np.median(r) + 4e-4 * contrast))),
+        gray=float(np.sqrt(r.max())),
     )
 
 
 def judge(p: PixelDiff, lim: Limits = Limits()) -> str:
     small = p.side < MIN_CERTAIN_SIDE
     slack = MIN_CERTAIN_SIDE / max(p.side, 1)  # 圖越小，一個像素的誤差占比越大
+    noise = p.gray <= lim.noise_gray  # 幾乎空白的頁面，一般區的差異接近 0，倍數會被放大
     if (p.flow > lim.near_flow * slack or p.worst > lim.near_worst * slack
-            or (p.peak > lim.near_peak and p.worst > lim.same_worst / 2)):
+            or (p.peak > lim.near_peak and p.worst > lim.same_worst / 2 and not noise)):
         return NEAR
     if small:
         return REVIEW
     if (p.flow <= lim.same_flow and p.flow90 <= lim.same_flow90 and p.worst <= lim.same_worst
-            and (p.peak <= lim.same_peak or p.worst <= lim.same_worst / 3)):
+            and (p.peak <= lim.same_peak or p.worst <= lim.same_worst / 3 or noise)):
         return SAME
     return REVIEW

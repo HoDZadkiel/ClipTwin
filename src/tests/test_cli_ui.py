@@ -2,9 +2,15 @@ from __future__ import annotations
 
 import contextlib
 import json
+import sys
 import threading
 import time
+import webbrowser
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+from urllib.request import url2pathname
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
@@ -146,3 +152,29 @@ def test_closing_window_stops_own_scan_only(home):
     server.stop()
     t.join(5)
     assert not t.is_alive() and jobs.current(con)["state"] == "stopped"
+
+
+def test_login_token_is_not_in_browser_arguments(home, monkeypatch):
+    """程序參數在 Linux 上所有帳號都看得到，所以代碼只能放在自己才能讀的檔案裡。"""
+    from cliptwin.ui.server import UiServer
+
+    opened = []
+    monkeypatch.setattr(webbrowser, "open", opened.append)
+    server = UiServer(home)
+    server.start()
+    try:
+        server.open_browser()
+        token = parse_qs(urlparse(server.url).query)["t"][0]
+        assert len(opened) == 1 and token not in opened[0]
+        page = Path(url2pathname(urlparse(opened[0]).path))
+        assert server.url in page.read_text(encoding="utf-8")
+        if sys.platform != "win32":
+            assert page.stat().st_mode & 0o077 == 0
+        with httpx.Client(base_url=server.url.split("/?")[0]) as browser:
+            r = browser.get(f"/?t={token}")
+            # 不能用 3xx：從本機檔案跳過來時，SameSite=Strict 的 cookie 不會跟著重新導向送出
+            assert r.status_code == 200 and 'url=/"' in r.text and token not in r.text
+            assert browser.get("/api/state").status_code == 200
+    finally:
+        server.stop()
+    assert not page.exists()

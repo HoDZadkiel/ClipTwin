@@ -121,12 +121,10 @@ def error(text: str) -> None:
 
 def run_without_window(data_dir: Path, reason: str) -> None:
     """雙擊啟動但開不了視窗：改用瀏覽器。沒有主控台可以按 Ctrl+C，所以用訊息框當結束按鈕。"""
-    import webbrowser
-
     server = UiServer(data_dir)
     server.start()
     try:
-        webbrowser.open(server.url)
+        server.open_browser()
         _message(f"{reason}，已改用瀏覽器開啟 ClipTwin。\n\n用完後按「確定」結束 ClipTwin。", 0x40)
     finally:
         server.stop()

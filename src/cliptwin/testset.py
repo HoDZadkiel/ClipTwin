@@ -19,7 +19,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageOps
 
 from cliptwin.db import connect
-from cliptwin.decode import IMAGE_EXTS, _to_rgb
+from cliptwin.decode import FORMATS, IMAGE_EXTS, _to_rgb
 from cliptwin.match import MatchOptions, match_images
 from cliptwin.scan import scan
 
@@ -41,7 +41,7 @@ def _images(folder: Path) -> list[Path]:
 
 
 def _open(path: Path) -> Image.Image:
-    with Image.open(path) as im:
+    with Image.open(path, formats=FORMATS) as im:
         return _to_rgb(ImageOps.exif_transpose(im))
 
 

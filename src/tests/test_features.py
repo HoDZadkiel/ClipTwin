@@ -4,11 +4,11 @@ import io
 
 import numpy as np
 import pytest
-from PIL import Image
+from PIL import EpsImagePlugin, Image, ImageDraw
 
-from cliptwin.decode import DecodeError, decode_image, thumb_gray
+from cliptwin.decode import DecodeError, decode_image, preview, thumb_gray
 from cliptwin.hashing import FRAME, frame_features, hamming
-from cliptwin.verify import NEAR, REVIEW, SAME, judge, pixel_diff
+from cliptwin.verify import NEAR, REVIEW, SAME, Limits, judge, pixel_diff
 from tests.conftest import picture
 
 
@@ -64,6 +64,33 @@ def test_tiny_copy_needs_review():
     assert judge(pixel_diff(feats(encode(im))[1], feats(encode(small))[1])) == REVIEW
 
 
+def nearly_blank() -> Image.Image:
+    """幾乎空白的頁面：中間只有幾排淡淡的方塊。"""
+    im = Image.new("RGB", (1200, 1700), "white")
+    d = ImageDraw.Draw(im)
+    for y in range(8):
+        for x in range(12):
+            if (x * 7 + y * 5) % 4:
+                d.rectangle((420 + x * 30, 760 + y * 30, 440 + x * 30, 780 + y * 30), fill=(200, 200, 200))
+    return im
+
+
+def test_nearly_blank_page_ignores_compression_noise():
+    """空白處的差異接近 0，壓縮雜訊的倍數會被放大；實際只差幾個灰階時仍是同一張。"""
+    im = nearly_blank()
+    small = im.resize((256, 363), Image.Resampling.LANCZOS)
+    p = pixel_diff(feats(encode(im))[1], feats(encode(small, quality=60))[1])
+    assert judge(p, Limits(noise_gray=0)) != SAME  # 沒有這條規則就會漏掉
+    assert judge(p) == SAME
+
+
+def test_nearly_blank_page_with_added_mark_is_not_same():
+    im = nearly_blank()
+    marked = im.copy()
+    ImageDraw.Draw(marked).rectangle((900, 1500, 960, 1560), fill="black")  # 約短邊 5%，例如多了頁碼或標誌
+    assert judge(pixel_diff(feats(encode(im))[1], feats(encode(marked))[1])) != SAME
+
+
 def test_exif_rotation_is_applied():
     im = picture(5)
     exif = Image.Exif()
@@ -89,3 +116,34 @@ def test_color_modes(mode):
 def test_broken_files_raise_decode_error(data):
     with pytest.raises(DecodeError):
         decode_image(data)
+
+
+@pytest.mark.parametrize("fmt", ["JPEG", "MPO", "PNG", "WEBP", "BMP", "TIFF", "GIF"])
+def test_supported_formats_decode(fmt):
+    kw = {"save_all": True, "append_images": [picture(7)]} if fmt == "MPO" else {}  # 手機照片常是 MPO
+    d = decode_image(encode(picture(6), fmt, **kw))
+    assert (d.width, d.height, d.format) == (800, 600, fmt)
+
+
+@pytest.mark.parametrize("read", [decode_image, preview])
+def test_eps_never_reaches_ghostscript(read, monkeypatch):
+    """Pillow 解 EPS 時會執行外部的 Ghostscript，在 Windows 還會先找目前資料夾；副檔名可以偽裝，所以要看內容。"""
+    called = []
+    monkeypatch.setattr(EpsImagePlugin, "Ghostscript", lambda *a, **k: called.append(a))
+    with pytest.raises(DecodeError, match="不是圖片|UnidentifiedImageError"):
+        read(encode(picture(8), "EPS"))
+    assert not called
+
+
+@pytest.mark.parametrize("read", [decode_image, preview])
+@pytest.mark.parametrize("fmt", ["ICO", "ICNS"])
+def test_icon_containers_are_rejected(read, fmt):
+    """圖示檔裡可以藏比標示尺寸大很多的圖，像素上限擋不到。"""
+    with pytest.raises(DecodeError, match="不是圖片|UnidentifiedImageError"):
+        read(encode(picture(9, (256, 256)), fmt))
+
+
+def test_wmf_is_rejected():
+    header = b"\xd7\xcd\xc6\x9a" + bytes([0, 0, 0, 0, 0, 0, 100, 0, 100, 0, 96, 0]) + bytes(6) + b"\x01\x00\t\x00" + bytes(40)
+    with pytest.raises(DecodeError, match="不是圖片"):
+        decode_image(header)

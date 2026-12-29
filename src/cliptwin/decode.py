@@ -30,6 +30,10 @@ try:  # 選用：pip install "cliptwin[heic]"
 except ImportError:
     HEIC_OK = False
 
+# 只解這些格式，看的是內容不是副檔名。其他格式不能放進來：EPS 會執行外部的 Ghostscript，
+# WMF 交給系統解析，ICO／ICNS 內嵌的圖會繞過 MAX_PIXELS
+FORMATS = ("JPEG", "PNG", "WEBP", "BMP", "TIFF", "GIF", *(("HEIF",) if HEIC_OK else ()))
+
 
 class DecodeError(Exception):
     """檔案內容無法解碼（壞檔、不支援的格式、尺寸異常）。"""
@@ -61,7 +65,7 @@ def decode_image(data: bytes) -> DecodedImage:
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            with Image.open(io.BytesIO(data)) as im:
+            with Image.open(io.BytesIO(data), formats=FORMATS) as im:
                 fmt = im.format or "?"
                 w, h = im.size
                 if w * h > MAX_PIXELS:
@@ -91,14 +95,14 @@ def decode_image(data: bytes) -> DecodedImage:
 
 
 def thumb_gray(jpeg: bytes) -> np.ndarray:
-    with Image.open(io.BytesIO(jpeg)) as im:
+    with Image.open(io.BytesIO(jpeg), formats=("JPEG",)) as im:
         return np.asarray(im.convert("L"), dtype=np.uint8)
 
 
 def preview(data: bytes, longest: int = 2000) -> bytes:
     """轉成瀏覽器看得懂的 JPEG，給對照畫面用。"""
     try:
-        with Image.open(io.BytesIO(data)) as im:
+        with Image.open(io.BytesIO(data), formats=FORMATS) as im:
             if im.width * im.height > MAX_PIXELS:
                 raise DecodeError("尺寸超過上限")
             rgb = _to_rgb(ImageOps.exif_transpose(im))

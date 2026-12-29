@@ -38,18 +38,26 @@ VIAddVersionKey /LANG=1028 "LegalCopyright" "HoDZadkiel"
 ; 執行中的程式檔案不能覆蓋：請使用者關閉後再繼續
 !macro WaitClosed dir
   ${Do}
-    ClearErrors
+    StrCpy $1 ""  ; 有檔案被鎖住時設為 1。${Errors} 讀過一次就會清除，不能留到後面再判斷
     ${If} ${FileExists} "${dir}\ClipTwinApp.exe"
+      ClearErrors
       FileOpen $0 "${dir}\ClipTwinApp.exe" a
-      ${IfNot} ${Errors}
+      ${If} ${Errors}
+        StrCpy $1 1
+      ${Else}
         FileClose $0
-        FileOpen $0 "${dir}\cliptwin.exe" a
-        ${IfNot} ${Errors}
-          FileClose $0
-        ${EndIf}
       ${EndIf}
     ${EndIf}
-    ${IfNot} ${Errors}
+    ${If} ${FileExists} "${dir}\cliptwin.exe"
+      ClearErrors
+      FileOpen $0 "${dir}\cliptwin.exe" a
+      ${If} ${Errors}
+        StrCpy $1 1
+      ${Else}
+        FileClose $0
+      ${EndIf}
+    ${EndIf}
+    ${If} $1 == ""
       ${ExitDo}
     ${EndIf}
     MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ClipTwin 還在執行。請關閉 ClipTwin 視窗、終端機裡的 cliptwin，以及正在使用它的 AI 程式（例如 Claude Code），再按「重試」。" /SD IDCANCEL IDRETRY +2
@@ -75,7 +83,7 @@ Section "ClipTwin（必要）" SecApp
     Abort "請換一個安裝位置"
   ${EndIf}
   SetOutPath "$INSTDIR"
-  File /r "${SOURCE}/*"
+  File /r "${SOURCE}\*"
   WriteUninstaller "$INSTDIR\uninstall.exe"
   CreateShortcut "$SMPROGRAMS\ClipTwin.lnk" "$INSTDIR\ClipTwinApp.exe"
   WriteRegStr HKCU "${UNINST}" "DisplayName" "ClipTwin"
