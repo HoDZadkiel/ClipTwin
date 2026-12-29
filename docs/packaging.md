@@ -1,6 +1,6 @@
 # Windows 打包
 
-產出 `dist/ClipTwin-<版本>-windows-x64-setup.exe`（不進版控）。版本號在 `src/cliptwin/__init__.py`。
+產出 `dist/ClipTwin-<版本>-windows-x64-setup.exe`（不進版控，發行時上傳到 GitHub Releases）。版本號在 `src/cliptwin/__init__.py`。
 
 ## 在 Linux 上（目前的做法）
 

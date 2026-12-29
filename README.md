@@ -15,9 +15,7 @@
 
 ## 安裝
 
-目前沒有提供安裝檔下載，請從原始碼安裝，或自己打包 Windows 安裝檔。
-
-**Windows 安裝檔**：先照 [docs/packaging.md](docs/packaging.md) 產生 `ClipTwin-<版本>-windows-x64-setup.exe` 再執行，裝好後從開始功能表或桌面開啟 ClipTwin。不必裝 Python，也不需要系統管理員。安裝檔沒有數位簽章，Windows 可能會跳出「已保護您的電腦」，要按「其他資訊」→「仍要執行」。升級時直接執行新版安裝檔，掃描結果和判斷都會保留。
+**Windows 安裝檔**：從 [Releases](https://github.com/HoDZadkiel/ClipTwin/releases/latest) 下載 `ClipTwin-<版本>-windows-x64-setup.exe` 執行，裝好後從開始功能表或桌面開啟 ClipTwin。不必裝 Python，也不需要系統管理員。安裝檔沒有數位簽章，Windows 可能會跳出「已保護您的電腦」，要按「其他資訊」→「仍要執行」。升級時直接執行新版安裝檔，掃描結果和判斷都會保留。要自己打包請看 [docs/packaging.md](docs/packaging.md)。
 
 安裝版不能讀 iPhone 的 HEIC 照片；需要時請用下面的方式從原始碼安裝。
 

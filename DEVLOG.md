@@ -213,3 +213,15 @@
 
 ### 待辦事項（TODO）
 - 無新增
+
+### 修改內容（Changes）
+- GitHub 開啟機密掃描與推送保護
+- 建立 GitHub Release v0.2.0（指向 62b059f），上傳 Windows 安裝檔；匿名下載後雜湊相同
+- `README.md` 改為從 Releases 下載安裝檔；同步更新 `docs/packaging.md`、`TODO.md` 與計畫網頁
+
+### 問題與解法（Problems & Solutions）
+- 安裝檔是 2026-12-27 打包的，早於公開的 commit → 解開逐一比對，兩個執行檔裡的 ClipTwin 程式碼與該 commit 相同，不必重新打包
+- 授權檔裡出現 GPL 字樣 → 只有 PyInstaller（有允許散布的例外條款）與授權原文的提及，沒有 x265
+
+### 待辦事項（TODO）
+- 把 Windows 安裝檔放到 GitHub Release（已完成）→ TODO.md
