@@ -10,7 +10,7 @@ from cliptwin import jobs, report
 from cliptwin.db import connect
 from cliptwin.match import match_images
 from cliptwin.scan import ScanAborted, scan
-from tests.conftest import names, picture
+from tests.conftest import names, picture, screen
 
 
 def snapshot(folder):
@@ -145,6 +145,26 @@ def test_judgments_survive_rescan(con, pics, home):
     no = next(j for j in report.judgments(con) if not j["duplicate"])
     report.undo_judgment(con, no["a"], no["b"])
     assert "half.jpg" in names(con)[0]
+
+
+def test_similar_screens_are_asked_once_and_copies_stay_with_their_original(con, pics, home):
+    """只差日期的截圖不能判為重複，也不能兩兩各問一次；縮小版要跟著自己的原圖。"""
+    days = ("12", "23", "28")
+    for d in days:
+        im = screen(f"{d} July 2024")
+        im.save(pics / f"{d}.png")
+        im.resize((360, 640), Image.Resampling.LANCZOS).save(pics / f"{d}-small.jpg", quality=80)
+    scan(con, pics, home)
+    match_images(con)
+    assert names(con) == [[f"{d}-small.jpg", f"{d}.png"] for d in days]
+    review = report.groups(con, "review")
+    assert [len(g["members"]) for g in review] == [3]
+
+    report.judge_group(con, review[0]["id"], False, 1)  # 只排除其中一張，另一張仍要問
+    for _ in range(2):  # 排除後才換下一個可能的代表
+        assert [len(g["members"]) for g in report.groups(con, "review")] == [2]
+        report.judge_group(con, report.groups(con, "review")[0]["id"], False)
+    assert report.groups(con, "review") == [] and len(names(con)) == 3
 
 
 def test_match_reuses_previous_verification(con, pics, home):

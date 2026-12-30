@@ -36,7 +36,7 @@ src/cliptwin/        套件本體
   ui/                圖形介面：server.py、window.py（桌面視窗）與 static/
   testset.py         產生測試資料與驗收
 src/tests/           測試
-src/scripts/         打包與圖示
+src/scripts/         打包、圖示與公開資料集評分
 deploy/windows/      PyInstaller 與 NSIS 設定
 docs/                架構與測試結果
 REQUIREMENTS.md      需求與決策的唯一正本
@@ -67,6 +67,7 @@ DEVLOG.md            工作紀錄
 - CLI 與 UI 的功能都寫在 `jobs.py`／`report.py`，兩邊只負責顯示；新功能要兩邊都能用，例外寫進 `docs/architecture.md`
 - 改了雜湊、輸入尺寸或 `FRAME` 要把 `FEATURE_VERSION` 加一（會重讀全部檔案）；只改複核規則就加 `VERIFY_VERSION`
 - 改門檻前後都要跑 `cliptwin testset eval`，結果寫進 `docs/evaluation.md`
+- 用公開資料集測試的結果都記在 `docs/benchmark.md`（R-012）；下載前先問使用者
 - 資料庫結構只能在 `db.MIGRATIONS` 後面追加，不改已發行的項目
 - UI 只綁 127.0.0.1；檔案只能用資料庫編號取得，不接受路徑（`/api/browse` 只回子資料夾名稱）；寫入端點要有 `X-ClipTwin` 標頭；前端不用 `innerHTML`、`eval`，不載入外部資源
 - 依階段推進，每完成一個階段停下來讓使用者驗收

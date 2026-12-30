@@ -4,12 +4,12 @@ import io
 
 import numpy as np
 import pytest
-from PIL import EpsImagePlugin, Image, ImageDraw
+from PIL import EpsImagePlugin, Image, ImageDraw, ImageFilter, ImageFont
 
 from cliptwin.decode import DecodeError, decode_image, preview, thumb_gray
 from cliptwin.hashing import FRAME, frame_features, hamming
 from cliptwin.verify import NEAR, REVIEW, SAME, Limits, judge, pixel_diff
-from tests.conftest import picture
+from tests.conftest import picture, screen
 
 
 def encode(im, fmt="JPEG", **kw) -> bytes:
@@ -89,6 +89,31 @@ def test_nearly_blank_page_with_added_mark_is_not_same():
     marked = im.copy()
     ImageDraw.Draw(marked).rectangle((900, 1500, 960, 1560), fill="black")  # 約短邊 5%，例如多了頁碼或標誌
     assert judge(pixel_diff(feats(encode(im))[1], feats(encode(marked))[1])) != SAME
+
+
+@pytest.mark.parametrize("other", ["26 July 2024", "13 July 2024"])
+def test_screens_differing_only_in_text_are_not_same(other):
+    """只差日期的截圖是不同紀錄；判為重複的話，使用者可能刪掉其中一張。"""
+    a, b = (feats(encode(screen(d)))[1] for d in ("12 July 2024", other))
+    p = pixel_diff(a, b)
+    assert judge(p, Limits(same_fine=float("inf"))) == SAME  # 沒有這條規則就會誤判
+    assert judge(p) != SAME
+
+
+@pytest.mark.parametrize("width", [720, 512, 256])
+def test_smaller_copy_of_a_screen_is_same(width):
+    """同一張截圖縮小、重新壓縮後，文字會變模糊，仍是同一張。"""
+    im = screen("12 July 2024")
+    small = im.resize((width, round(width * 1920 / 1080)), Image.Resampling.LANCZOS)
+    assert judge(pixel_diff(feats(encode(im))[1], feats(encode(small, quality=60))[1])) == SAME
+
+
+def test_slightly_blurred_copy_of_a_screen_is_same():
+    """整張變模糊不是內容不同；只差日期時，模糊也不能掩蓋差異。"""
+    im = screen("12 July 2024")
+    soft, other = (feats(encode(i.filter(ImageFilter.GaussianBlur(3))))[1] for i in (im, screen("26 July 2024")))
+    assert judge(pixel_diff(feats(encode(im))[1], soft)) == SAME
+    assert judge(pixel_diff(feats(encode(im))[1], other)) != SAME
 
 
 def test_exif_rotation_is_applied():

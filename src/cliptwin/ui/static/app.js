@@ -169,6 +169,8 @@ function groupCard(g, index) {
     el("p", { className: "file", textContent: fullPath(m) }),
     el("div", { className: "links" },
       el("button", { type: "button", textContent: "開啟所在資料夾", on: { click: guard(() => api(`/api/reveal/${m.id}`, {})) } }),
+      m.hash !== lead.hash && g.members.length > 2 && g.status === "review"
+        ? el("button", { type: "button", textContent: "這張是重複", on: { click: answer(true, i) } }) : null,
       m.hash !== lead.hash && g.members.length > 2 ? el("button", { type: "button", textContent: "這張不是", on: { click: answer(false, i) } }) : null)));
   return el("article", { className: "card group", tabIndex: -1, "aria-current": String(index === app.active),
     on: { focusin: () => activate(index) } },

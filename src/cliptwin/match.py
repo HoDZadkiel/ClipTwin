@@ -3,6 +3,7 @@
 1. 全畫面雜湊兩兩比對，距離在門檻內且長寬比相近的列為候選
 2. 候選以縮圖複核（verify.py），分成 same／review／near
 3. 每組以像素最多的那張為代表，其他張必須和代表是同一張才進組，避免 A≈B、B≈C 一路串成錯的大組
+4. 待確認也以代表分組，每張圖只問一次；標記不是之後，才換下一個可能的代表
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from cliptwin.verify import NEAR, REVIEW, SAME, VERIFY_VERSION, Limits, judge, p
 
 STAGE = 1
 CHUNK = 2048
+AS_ALIKE = 0.02  # 細部差異相差不到這麼多，就當作一樣像
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,7 +118,7 @@ def match_images(con: Connection, opt: MatchOptions = MatchOptions(),
         key = pair(items[i].hash, items[j].hash)
         current.add(key)
         if key not in cached:
-            p = pixel_diff(thumb(items[i].hash), thumb(items[j].hash))
+            p = pixel_diff(thumb(items[i].hash), thumb(items[j].hash), opt.limits)
             detail = json.dumps({k: round(x, 3) for k, x in asdict(p).items()})
             rows.append((*key, STAGE, judge(p, opt.limits), dist, detail, version))
         if progress and n % 20 == 0:
@@ -134,19 +136,21 @@ def regroup(con: Connection, items: list[_Item] | None = None) -> MatchResult:
     items = _load(con)[0] if items is None else items
     index = {it.hash: i for i, it in enumerate(items)}
     verdicts: dict[tuple[int, int], str] = {}
-    for table, column in (("matches WHERE stage=1", "verdict"),
-                          ("judgments", "CASE duplicate WHEN 1 THEN 'same' ELSE 'no' END AS verdict")):
+    fine: dict[tuple[int, int], float] = {}  # 越小越像；使用者說是重複的最優先
+    for table, column in (("matches WHERE stage=1", "verdict, COALESCE(json_extract(detail, '$.fine'), 0) AS fine"),
+                          ("judgments", "CASE duplicate WHEN 1 THEN 'same' ELSE 'no' END AS verdict, -1 AS fine")):
         for r in con.execute(f"SELECT a, b, {column} FROM {table}"):  # 判斷在後，蓋過程式的結果
             if r["a"] in index and r["b"] in index:
                 i, j = sorted((index[r["a"]], index[r["b"]]))
-                verdicts[i, j] = r["verdict"]
+                verdicts[i, j], fine[i, j] = r["verdict"], r["fine"]
     res = MatchResult(images=sum(len(i.media) for i in items), near_pairs=sum(v == NEAR for v in verdicts.values()))
-    _group(con, items, verdicts, res)
+    _group(con, items, verdicts, fine, res)
     con.commit()
     return res
 
 
-def _group(con: Connection, items: list[_Item], verdicts: dict[tuple[int, int], str], res: MatchResult) -> None:
+def _group(con: Connection, items: list[_Item], verdicts: dict[tuple[int, int], str],
+           fine: dict[tuple[int, int], float], res: MatchResult) -> None:
     adj: dict[int, dict[int, str]] = defaultdict(dict)
     for (i, j), v in verdicts.items():
         adj[i][j] = adj[j][i] = v
@@ -158,8 +162,12 @@ def _group(con: Connection, items: list[_Item], verdicts: dict[tuple[int, int], 
     leader: dict[int, int] = {}
     groups: dict[int, list[int]] = {}
     for i in sorted(range(len(items)), key=rank):
-        # 只能加入「和代表是同一張」的組；有多組時選像素最多的代表
+        # 只能加入「和代表是同一張」的組；有多組時選明顯最像的代表（縮到很小的截圖會同時像好幾張），
+        # 一樣像就選像素最多的
         homes = [g for g, v in adj[i].items() if v == SAME and leader.get(g) == g] if i in adj else []
+        if homes:
+            unlike = {g: fine[min(g, i), max(g, i)] for g in homes}
+            homes = [g for g in homes if unlike[g] <= min(unlike.values()) + AS_ALIKE]
         leader[i] = min(homes, key=rank) if homes else i
         groups.setdefault(leader[i], []).append(i)
     for members in groups.values():
@@ -167,14 +175,19 @@ def _group(con: Connection, items: list[_Item], verdicts: dict[tuple[int, int], 
             _save(con, items, members, SAME)
             res.same_groups += 1
 
-    # 待確認：以兩邊的代表呈現，同一對代表只列一次；其中一邊的成員已判斷過不是，就不再問
-    asked = set()
-    for (i, j), v in sorted(verdicts.items()):
+    # 待確認：以兩邊的代表呈現；其中一邊的成員已判斷過不是，就不再問。
+    # 每個代表只歸到順位最前的那一組，一批相似的截圖才不會兩兩各列一組
+    host: dict[int, int] = {}
+    for (i, j), v in verdicts.items():
         a, b = sorted((leader[i], leader[j]), key=rank)
-        if v == REVIEW and a != b and (a, b) not in asked and adj[a].get(b) not in ("no", NEAR):
-            asked.add((a, b))
-            _save(con, items, [a, b], REVIEW)
-            res.review_groups += 1
+        if v == REVIEW and a != b and adj[a].get(b) not in ("no", NEAR):
+            host[b] = min(host.get(b, a), a, key=rank)
+    review = defaultdict(list)
+    for b in sorted(host, key=rank):
+        review[host[b]].append(b)
+    for a, members in review.items():
+        _save(con, items, [a, *members], REVIEW)
+        res.review_groups += 1
 
 
 def _save(con: Connection, items: list[_Item], members: list[int], status: str) -> None:
